@@ -25,7 +25,7 @@ const VERSION = '3.1.0';
 // ==================================================================
 const CONFIG = {
   // 节点 UUID。自己换一串也行，格式必须是 8-4-4-4-12
-  UUID: '9122a0ff-74f4-476c-a3ae-7b8ec77b12a3',
+  UUID: 'b0615f9e-85a3-425f-8374-7880a72b80bb',
 
   // Cloudflare 固定隧道。留空 → 自动使用临时隧道（域名每次重启变化）
   // 填了 token 之后，务必在 CF 后台把 Public Hostname 指向 http://127.0.0.1:3001
@@ -37,7 +37,7 @@ const CONFIG = {
   SUB_TOKEN: '',
 
   // 节点名前缀
-  NODE_NAME: 'subdock',
+  NODE_NAME: 'Northflank',
 
   // WebSocket 路径。改完客户端要重新拉订阅
   WS_PATH: '/ws',
@@ -50,7 +50,7 @@ const CONFIG = {
   // 优选入口：客户端连这些 CF 前置域名，SNI/Host 仍是自己的隧道域名
   // 格式：域名 / 域名:端口 / 域名:端口#备注，多个用逗号分隔；留空 = 关闭
   // 例：'saas.sin.fan,cf.example.com:2053#移动'
-  CF_HOSTS: 'saas.sin.fan',
+  CF_HOSTS: 'saas.sin.fan,youxuan.cf.090227.xyz',
 
   // 强制指定节点域名。留空 = 自动用隧道域名（一般不用填）
   PUBLIC_HOST: '',
