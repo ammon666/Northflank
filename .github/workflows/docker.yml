@@ -119,8 +119,9 @@ jobs:
           TEST_UUID="${{ env.TEST_UUID }}"
           code_root=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/)
           code_bad=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:3000/sub/does-not-exist")
-          # curl默认UA会命中isSubscriberUA，直接返回base64
-          code_sub=$(curl -s -o /tmp/sub.b64 -w '%{http_code}' "http://127.0.0.1:3000/${TEST_UUID}")
+          # 传入v2ray UA，触发订阅客户端分支，返回base64
+          code_sub=$(curl -s -o /tmp/sub.b64 -w '%{http_code}' \
+            -A 'v2ray/5.0' "http://127.0.0.1:3000/${TEST_UUID}")
           # 模拟clash客户端UA
           code_clash=$(curl -s -o /tmp/sub.yaml -w '%{http_code}' \
             -A 'clash-verge/v2.0.0' "http://127.0.0.1:3000/${TEST_UUID}")
