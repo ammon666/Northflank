@@ -92,7 +92,7 @@ jobs:
         run: |
           IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}@${{ needs.build.outputs.digest }}"
           echo "使用镜像 $IMAGE"
-          # CI固定测试UUID，用于冒烟测试访问 /{UUID}
+          # CI固定测试UUID
           TEST_UUID="550e8400-e29b-41d4-a716-446655440000"
           echo "TEST_UUID=$TEST_UUID" >> $GITHUB_ENV
           docker run -d --name subdock -p 3000:3000 \
@@ -119,7 +119,9 @@ jobs:
           TEST_UUID="${{ env.TEST_UUID }}"
           code_root=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/)
           code_bad=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:3000/sub/does-not-exist")
+          # curl默认UA会命中isSubscriberUA，直接返回base64
           code_sub=$(curl -s -o /tmp/sub.b64 -w '%{http_code}' "http://127.0.0.1:3000/${TEST_UUID}")
+          # 模拟clash客户端UA
           code_clash=$(curl -s -o /tmp/sub.yaml -w '%{http_code}' \
             -A 'clash-verge/v2.0.0' "http://127.0.0.1:3000/${TEST_UUID}")
           echo "GET / => $code_root"
@@ -143,7 +145,7 @@ jobs:
           health=$(curl -s http://127.0.0.1:3000/healthz)
           echo "GET /healthz => $health"
           test "$health" = '{"status":"ok"}'
-          # sing-box 输出：节点数正确且 tag 不重复（重复 tag 会让客户端拒绝启动）
+          # 模拟sing‑box UA获取sing‑box json
           curl -s -A 'sing-box 1.12' "http://127.0.0.1:3000/${TEST_UUID}" -o /tmp/sub.json
           node -e '
             const j = require("/tmp/sub.json");
@@ -156,7 +158,7 @@ jobs:
             if (!j.dns || !Array.isArray(j.dns.servers) || j.dns.servers.length === 0) { console.error("缺少 dns.servers"); process.exit(1); }
             console.log("sing-box 出站 " + outs.length + " 个，tag 无重复，dns 已配置");
           '
-          # 用容器内的真实内核校验这份客户端配置（内核升级破坏格式时这里会红）
+          # 用容器内的真实内核校验这份客户端配置
           docker cp /tmp/sub.json subdock:/tmp/client.json
           docker exec subdock sing-box check -c /tmp/client.json
           echo "客户端配置通过真实内核校验"
