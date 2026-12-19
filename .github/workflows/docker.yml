@@ -1,5 +1,4 @@
 name: docker
-
 # 只在 Actions 页面手动触发：push / tag / PR / 定时都不会自动构建或推送
 on:
   workflow_dispatch:
@@ -12,15 +11,12 @@ on:
         description: '同时推送 latest 标签'
         type: boolean
         default: true
-
 concurrency:
   group: docker-${{ github.ref }}
   cancel-in-progress: true
-
 permissions:
   contents: read
   packages: write
-
 jobs:
   build:
     name: 构建并推送多架构镜像
@@ -35,27 +31,21 @@ jobs:
           if [ -z "${{ github.event.inputs.tag }}" ]; then
             echo "未填 tag，本次将自动使用 v日期-时间 作为版本号"
           fi
-
       - name: 检出代码
         uses: actions/checkout@v4
-
       - name: 计算小写镜像名
         id: img
         run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
-
       - name: 安装 QEMU
         uses: docker/setup-qemu-action@v3
-
       - name: 安装 Buildx
         uses: docker/setup-buildx-action@v3
-
       - name: 登录 GHCR
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
       - name: 生成镜像标签
         id: meta
         uses: docker/metadata-action@v5
@@ -69,7 +59,6 @@ jobs:
             org.opencontainers.image.title=web
             org.opencontainers.image.description=web service
             org.opencontainers.image.licenses=MIT
-
       - name: 构建并推送（amd64 + arm64）
         id: build
         uses: docker/build-push-action@v6
@@ -85,7 +74,6 @@ jobs:
           sbom: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
-
   smoke:
     name: 冒烟测试（amd64）
     needs: build
@@ -100,17 +88,19 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
       - name: 启动容器
         run: |
           IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}@${{ needs.build.outputs.digest }}"
           echo "使用镜像 $IMAGE"
+          # CI固定测试UUID，用于冒烟测试访问 /{UUID}
+          TEST_UUID="550e8400-e29b-41d4-a716-446655440000"
+          echo "TEST_UUID=$TEST_UUID" >> $GITHUB_ENV
           docker run -d --name subdock -p 3000:3000 \
+            -e UUID="$TEST_UUID" \
             -e ARGO_DOMAIN=smoke.example.com \
             -e DISABLE_TUNNEL=1 \
             -e CF_HOSTS='a.sin.fan,b.sin.fan:2053#cf2' \
             "$IMAGE"
-
       - name: 等待健康检查
         run: |
           for i in $(seq 1 30); do
@@ -123,19 +113,19 @@ jobs:
           echo "服务未在 60 秒内就绪"
           docker logs subdock
           exit 1
-
       - name: 校验订阅输出
         run: |
           set -e
+          TEST_UUID="${{ env.TEST_UUID }}"
           code_root=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/)
-          code_bad=$(curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:3000/sub/does-not-exist')
-          code_sub=$(curl -s -o /tmp/sub.b64 -w '%{http_code}' 'http://127.0.0.1:3000/sub')
+          code_bad=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:3000/sub/does-not-exist")
+          code_sub=$(curl -s -o /tmp/sub.b64 -w '%{http_code}' "http://127.0.0.1:3000/${TEST_UUID}")
           code_clash=$(curl -s -o /tmp/sub.yaml -w '%{http_code}' \
-            -A 'clash-verge/v2.0.0' 'http://127.0.0.1:3000/sub')
+            -A 'clash-verge/v2.0.0' "http://127.0.0.1:3000/${TEST_UUID}")
           echo "GET / => $code_root"
           echo "GET /sub/<invalid> => $code_bad"
-          echo "GET /sub => $code_sub"
-          echo "GET /sub (clash UA) => $code_clash"
+          echo "GET /${TEST_UUID} => $code_sub"
+          echo "GET /${TEST_UUID} (clash UA) => $code_clash"
           test "$code_root" = "200"
           test "$code_bad" = "404"
           test "$code_sub" = "200"
@@ -149,14 +139,12 @@ jobs:
           grep -q 'proxy-groups:' /tmp/sub.yaml
           grep -q 'cf2' /tmp/sub.yaml
           grep -q 'a.sin.fan' /tmp/sub.yaml
-
           # healthz 只回状态，不带服务特征
           health=$(curl -s http://127.0.0.1:3000/healthz)
           echo "GET /healthz => $health"
           test "$health" = '{"status":"ok"}'
-
           # sing-box 输出：节点数正确且 tag 不重复（重复 tag 会让客户端拒绝启动）
-          curl -s -A 'sing-box 1.12' 'http://127.0.0.1:3000/sub' -o /tmp/sub.json
+          curl -s -A 'sing-box 1.12' "http://127.0.0.1:3000/${TEST_UUID}" -o /tmp/sub.json
           node -e '
             const j = require("/tmp/sub.json");
             const outs = j.outbounds.filter((o) => !["selector","urltest","direct"].includes(o.type));
@@ -168,16 +156,13 @@ jobs:
             if (!j.dns || !Array.isArray(j.dns.servers) || j.dns.servers.length === 0) { console.error("缺少 dns.servers"); process.exit(1); }
             console.log("sing-box 出站 " + outs.length + " 个，tag 无重复，dns 已配置");
           '
-
           # 用容器内的真实内核校验这份客户端配置（内核升级破坏格式时这里会红）
           docker cp /tmp/sub.json subdock:/tmp/client.json
           docker exec subdock sing-box check -c /tmp/client.json
           echo "客户端配置通过真实内核校验"
-
       - name: 输出容器日志
         if: always()
         run: docker logs subdock || true
-
       - name: 清理
         if: always()
         run: docker rm -f subdock || true
