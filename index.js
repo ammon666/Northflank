@@ -2,9 +2,9 @@
 /**
  * subdock —— 单容器节点服务
  * 修改点：
- *  1.订阅地址改为 /{UUID}
- *  2.全部配置支持环境变量覆盖
- *  3.若使用固定隧道，cloudflare中的端口应该填写3001，不能是3000，即127.0.0.1:3001
+ *  1.订阅入口 /{UUID}
+ *  2.移除 ?target 查询参数；浏览器访问返回HTML页面，直接展示节点配置文本，一键复制
+ *  3.订阅客户端UA直接返回base64 v2ray订阅
  *
  * 端口分工：
  *   3000  Node   —— 只出订阅，流量极小
@@ -336,15 +336,10 @@ function buildSingbox(nodes) {
   };
 }
 
-function detectTarget(req, url) {
-  const forced = String(url.searchParams.get('target') || '').trim().toLowerCase();
-  if (['clash', 'mihomo', 'clash-meta'].includes(forced)) return 'clash';
-  if (['singbox', 'sing-box', 'sb'].includes(forced)) return 'singbox';
-  if (['v2rayn', 'v2ray', 'base64'].includes(forced)) return 'v2rayn';
+/** 判断是否为订阅客户端UA */
+function isSubscriberUA(req) {
   const ua = String(req.headers['user-agent'] || '').toLowerCase();
-  if (/clash|mihomo|stash|verge/.test(ua)) return 'clash';
-  if (/sing-?box|sagernet|sfa|sfi|sfm|sft/.test(ua)) return 'singbox';
-  return 'v2rayn';
+  return /clash|mihomo|stash|verge|sing-?box|sagernet|sfa|sfi|sfm|sft|v2ray/.test(ua);
 }
 
 // ==================================================================
@@ -475,20 +470,88 @@ const server = http.createServer((req, res) => {
     return send(res, 200, 'ok\n');
   }
 
-  // ========== 订阅地址改为 /{UUID} ==========
+  // ========== 订阅地址 /{UUID}，移除全部 ?target 参数支持 ==========
   if (p === `/${UUID}`) {
     const nodes = buildNodes(req.headers.host);
     if (!nodes.length) {
       return send(res, 503, 'service initializing\n');
     }
-    const target = detectTarget(req, url);
-    if (target === 'clash') {
-      return send(res, 200, buildClash(nodes), { 'Content-Type': 'text/yaml; charset=utf-8' });
+
+    // 订阅客户端UA：直接返回base64(V2RayN)订阅，供订阅软件导入
+    if(isSubscriberUA(req)){
+      const v2Text = buildV2ray(nodes);
+      return send(res, 200, Buffer.from(v2Text, 'utf8').toString('base64'));
     }
-    if (target === 'singbox') {
-      return send(res, 200, JSON.stringify(buildSingbox(nodes), null, 2), { 'Content-Type': 'application/json; charset=utf-8' });
-    }
-    return send(res, 200, Buffer.from(buildV2ray(nodes), 'utf8').toString('base64'));
+
+    // 浏览器访问：HTML页面直接展示节点原始配置文本
+    const clashYaml = buildClash(nodes);
+    const sbJsonText = JSON.stringify(buildSingbox(nodes), null, 2);
+    const v2rayLinks = buildV2ray(nodes);
+
+    const html = `
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Subdock 节点配置</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,monospace}
+body{background:#0f172a;color:#e2e8f0;padding:20px;max-width:960px;margin:0 auto}
+h1{font-size:22px;margin-bottom:8px;color:#ffffff}
+.desc{color:#94a3b8;margin-bottom:24px;font-size:14px;word-break:break-all}
+.block{background:#1e293b;border-radius:10px;padding:16px;margin-bottom:18px}
+.block-title{font-weight:600;font-size:16px;margin-bottom:10px;color:#f1f5f9;display:flex;justify-content:space-between;align-items:center}
+pre{background:#0f172a;border:1px solid #475569;border-radius:6px;padding:12px;overflow:auto;max-height:420px;font-size:12px;line-height:1.4;color:#cbd5e1;white-space:pre-wrap;word‑break:break‑all}
+.btn{background:#2563eb;color:#fff;border:none;border-radius:6px;padding:8px 14px;cursor:pointer;font-size:13px;transition:background .2s}
+.btn:hover{background:#1d4ed8}
+.toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:#22c55e;color:#052e16;padding:10px 22px;border-radius:8px;display:none;z-index:9999}
+</style>
+</head>
+<body>
+<h1>Subdock 节点配置</h1>
+<div class="desc">UUID：${UUID}</div>
+
+<div class="block">
+  <div class="block-title">
+    <span>Clash / Mihomo YAML</span>
+    <button class="btn" onclick="copyText('clash')">复制</button>
+  </div>
+  <pre id="clash">${clashYaml.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</pre>
+</div>
+
+<div class="block">
+  <div class="block-title">
+    <span>sing‑box JSON</span>
+    <button class="btn" onclick="copyText('sb')">复制</button>
+  </div>
+  <pre id="sb">${sbJsonText.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</pre>
+</div>
+
+<div class="block">
+  <div class="block-title">
+    <span>VLESS 链接明文</span>
+    <button class="btn" onclick="copyText('v2')">复制</button>
+  </div>
+  <pre id="v2">${v2rayLinks.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</pre>
+</div>
+
+<div class="toast" id="toast">✅ 已复制到剪贴板</div>
+
+<script>
+async function copyText(id){
+  const preDom = document.getElementById(id);
+  const text = preDom.innerText;
+  await navigator.clipboard.writeText(text);
+  const t = document.getElementById('toast');
+  t.style.display='block';
+  setTimeout(()=>{t.style.display='none'},1400);
+}
+</script>
+</body>
+</html>
+`;
+    return send(res,200,html,{'Content-Type':'text/html; charset=utf-8'});
   }
 
   return send(res, 404, 'not found');
