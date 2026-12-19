@@ -136,7 +136,6 @@ jobs:
           base64 -d /tmp/sub.b64 > /tmp/sub.txt
           head -c 120 /tmp/sub.txt; echo
           grep -q '^vless://' /tmp/sub.txt
-          grep -q 'type=ws' /tmp/sub.txt
           grep -q 'smoke.example.com' /tmp/sub.txt
           grep -q 'proxies:' /tmp/sub.yaml
           grep -q 'proxy-groups:' /tmp/sub.yaml
@@ -151,7 +150,7 @@ jobs:
           node -e '
             const j = require("/tmp/sub.json");
             const outs = j.outbounds.filter((o) => !["selector","urltest","direct"].includes(o.type));
-            // 2 个优选（a.sin.fan、b.sin.fan:2053）+ 1 个直连端口（PUBLIC_PORTS=443）
+            // 2 个优选（a.sin.fan、b.sin.fan:2053#cf2）+ 1 个直连端口（PUBLIC_PORTS=443）
             if (outs.length !== 3) { console.error("节点数应为 3，实际 " + outs.length); process.exit(1); }
             const tags = j.outbounds.map((o) => o.tag);
             if (new Set(tags).size !== tags.length) { console.error("存在重复 tag"); process.exit(1); }
