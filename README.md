@@ -35,13 +35,13 @@ docker run -d --name sandboxnode \
 | `ARGO_TOKEN` | 空 | 固定隧道令牌；留空时启动临时隧道。 |
 | `ARGO_DOMAIN` | 空 | 固定隧道域名；设置 `ARGO_TOKEN` 时必须同时设置。 |
 | `SUB_PATH` | 空 | 可选订阅路径前缀；默认路径为 `/<UUID>`，例如设为 `/custom` 后路径为 `/custom/<UUID>`。 |
-| `NODE_NAME` | `subdock` | 生成的节点名称前缀。 |
+| `NODE_NAME` | `SandboxNode` | 生成的节点名称前缀。 |
 | `WS_PATH` | `/ws` | WebSocket 路径，服务端和生成内容共用。 |
 | `PUBLIC_PORTS` | `443` | 生成备用入口使用的端口，多个值以逗号分隔。 |
-| `CF_HOSTS` | `saas.sin.fan` | 入口列表，格式为 `域名[:端口][#名称]`，多个值以逗号分隔；设置为 `off` 可关闭。 |
+| `CF_HOSTS` | `www.visa.com,demo.axisnow.dev,saas.sin.fan` | 入口列表，格式为 `域名[:端口][#名称]`，多个值以逗号分隔；设置为 `off` 可关闭。 |
 | `PUBLIC_HOST` | 空 | 强制指定生成内容中的域名；空值时使用隧道域名。 |
 | `MULTIPLEX` | `1` | 是否启用服务端多路复用；`1`、`true`、`yes`、`on` 表示开启。 |
-| `TUNNEL_PROTOCOL` | `http2` | 隧道协议，可选 `auto`、`http2` 或 `quic`。 |
+| `TUNNEL_PROTOCOL` | `auto` | 隧道协议，通过 cloudflared 的 `--protocol` 参数传入；可选 `auto`、`http2` 或 `quic`。 |
 | `TUNNEL_IP_VERSION` | `4` | 隧道边缘 IP 版本，可选 `4`、`6` 或 `auto`。 |
 | `PORT` | `3000` | Node.js HTTP 服务监听端口。 |
 | `DISABLE_SINGBOX` | 空 | 设为 `1`、`true`、`yes` 或 `on` 时跳过 sing-box，主要用于测试。 |
