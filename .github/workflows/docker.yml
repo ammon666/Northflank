@@ -1,4 +1,4 @@
-name: docker
+name: SandboxNode
 
 # 只在 Actions 页面手动触发：push / tag / PR / 定时都不会自动构建或推送
 on:
@@ -14,7 +14,7 @@ on:
         default: true
 
 concurrency:
-  group: docker-${{ github.ref }}
+  group: sandboxnode-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -76,8 +76,8 @@ jobs:
             type=raw,value=${{ steps.validate.outputs.tag }},enable=${{ steps.validate.outputs.tag != '' }}
             type=raw,value=v{{date 'YYYYMMDD-HHmm'}},enable=${{ github.event.inputs.tag == '' }}
           labels: |
-            org.opencontainers.image.title=web
-            org.opencontainers.image.description=web service
+            org.opencontainers.image.title=SandboxNode
+            org.opencontainers.image.description=SandboxNode service
             org.opencontainers.image.licenses=MIT
 
       - name: 构建并推送（amd64 + arm64）
@@ -139,20 +139,20 @@ jobs:
         run: |
           set -euo pipefail
           UUID=123e4567-e89b-42d3-a456-426614174000
-          SUB_URL="http://127.0.0.1:3000/sub/$UUID"
+          SUB_URL="http://127.0.0.1:3000/$UUID"
           code_root=$(curl -s -o /tmp/root.html -w '%{http_code}' http://127.0.0.1:3000/)
-          code_bare=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/sub)
-          code_bad=$(curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:3000/sub/does-not-exist')
+          code_health=$(curl -s -o /tmp/health-check.json -w '%{http_code}' http://127.0.0.1:3000/healthz)
+          code_bad=$(curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:3000/not-a-valid-uuid')
           code_sub=$(curl -s -o /tmp/sub.uri -w '%{http_code}' "$SUB_URL")
           code_clash=$(curl -s -o /tmp/sub.yaml -w '%{http_code}' \
             -A 'clash-verge/v2.0.0' "$SUB_URL")
           echo "GET / => $code_root"
-          echo "GET /sub => $code_bare"
-          echo "GET /sub/<invalid> => $code_bad"
-          echo "GET /sub/<UUID> => $code_sub"
-          echo "GET /sub/<UUID> (clash UA) => $code_clash"
+          echo "GET /healthz => $code_health"
+          echo "GET /<invalid> => $code_bad"
+          echo "GET /<UUID> => $code_sub"
+          echo "GET /<UUID> (clash UA) => $code_clash"
           test "$code_root" = "200"
-          test "$code_bare" = "404"
+          test "$code_health" = "200"
           test "$code_bad" = "404"
           test "$code_sub" = "200"
           test "$code_clash" = "200"
