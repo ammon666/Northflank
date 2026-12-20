@@ -4,7 +4,7 @@
 
 项目由 Node.js、sing-box 和 cloudflared 组成一个 Docker 容器。Node.js 提供状态页并生成订阅内容；sing-box 在容器内的 `127.0.0.1:3001` 接收 VLESS over WebSocket 连接；cloudflared 将隧道连接转发到该端口。容器的 `3000` 端口用于状态页和订阅接口。
 
-默认访问订阅接口时返回一条明文 VLESS URI，不做 Base64 编码。带有 Clash 或 sing-box 客户端标识的请求仍会按原有逻辑返回对应格式；也可以通过 `?target=clash` 或 `?target=singbox` 显式指定。YAML/JSON 配置会包含所有生成的入口，默认 URI 只包含第一条。
+默认访问订阅接口时返回所有生成节点的明文 VLESS URI，不做 Base64 编码，每行一条节点 URI。带有 Clash 或 sing-box 客户端标识的请求仍会按原有逻辑返回对应格式；也可以通过 `?target=clash` 或 `?target=singbox` 显式指定。YAML/JSON 配置同样包含所有生成的入口。
 
 ## 如何使用
 
