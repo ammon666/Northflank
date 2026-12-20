@@ -5,7 +5,7 @@
  * UUID=（必填，无硬编码默认值）：VLESS 身份，同时作为订阅地址的访问凭据。
  * ARGO_TOKEN=（空）：固定隧道凭据；留空时启动临时隧道。
  * ARGO_DOMAIN=（空）：固定隧道使用的域名；设置 ARGO_TOKEN 时必须设置。
- * SUB_PATH=/sub：订阅路径前缀，最终地址为 <SUB_PATH>/<UUID>。
+ * SUB_PATH=（空）：可选订阅路径前缀；默认订阅地址为 /<UUID>，设置为 /custom 后为 /custom/<UUID>。
  * NODE_NAME=subdock：生成节点名称时使用的前缀。
  * WS_PATH=/ws：WebSocket 路径；服务端与生成的节点配置共用。
  * PUBLIC_PORTS=443：生成备用直连入口所用的端口，逗号分隔。
@@ -26,7 +26,7 @@
  */
 
 /**
- * subdock —— 单容器节点服务
+ * SandboxNode —— 单容器节点服务
  *
  * 设计原则：用户参数优先从容器环境变量读取，默认值集中维护在文件开头；
  * Node 负责订阅与网页说明，连接处理由 sing-box 与 cloudflared 完成。
@@ -48,7 +48,7 @@ const VERSION = '3.1.0';
 const DEFAULTS = {
   ARGO_TOKEN: '',
   ARGO_DOMAIN: '',
-  SUB_PATH: '/sub',
+  SUB_PATH: '',
   NODE_NAME: 'subdock',
   WS_PATH: '/ws',
   PUBLIC_PORTS: '443',
@@ -85,8 +85,20 @@ function normalizePath(value, fallback, label) {
   return result;
 }
 
-const SUB_PATH = normalizePath(pick('SUB_PATH', DEFAULTS.SUB_PATH), DEFAULTS.SUB_PATH, 'SUB_PATH');
-if (SUB_PATH === '/healthz') throw new Error('SUB_PATH 不能占用 /healthz');
+const normalizeSubPrefix = (value) => {
+  let result = String(value ?? '').trim();
+  if (!result || result === '/') return '';
+  if (!result.startsWith('/')) result = `/${result}`;
+  result = result.replace(/\/+$/, '');
+  const segments = result.split('/').slice(1);
+  if (!/^\/[A-Za-z0-9._~/-]+$/.test(result)
+    || segments.some((part) => !part || part === '.' || part === '..')) {
+    throw new Error('SUB_PATH 必须是安全的 URL 路径前缀');
+  }
+  if (result === '/healthz') throw new Error('SUB_PATH 不能占用 /healthz');
+  return result;
+};
+const SUB_PATH = normalizeSubPrefix(pick('SUB_PATH', DEFAULTS.SUB_PATH));
 const NODE_NAME = pick('NODE_NAME', DEFAULTS.NODE_NAME) || DEFAULTS.NODE_NAME;
 const WS_PATH = normalizePath(pick('WS_PATH', DEFAULTS.WS_PATH), DEFAULTS.WS_PATH, 'WS_PATH');
 const PUBLIC_PORTS = pick('PUBLIC_PORTS', DEFAULTS.PUBLIC_PORTS)
@@ -567,12 +579,12 @@ const ROOT_PAGE = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>subdock</title>
+<title>SandboxNode</title>
 <style>body{font:16px/1.65 system-ui,sans-serif;max-width:720px;margin:48px auto;padding:0 20px;color:#202124}code{background:#f2f3f5;padding:2px 5px;border-radius:4px}</style>
 </head>
 <body>
-<h1>subdock</h1>
-<p>服务已启动。订阅地址格式：<code>${SUB_PATH}/&lt;UUID&gt;</code>。默认返回单条明文 VLESS URI；使用 <code>?target=clash</code> 或 <code>?target=singbox</code> 可请求对应配置。</p>
+<h1>SandboxNode</h1>
+<p>服务已启动。订阅地址格式：<code>${SUB_PATH}/&lt;UUID&gt;</code>（默认即 <code>/&lt;UUID&gt;</code>）。默认返回单条明文 VLESS URI；使用 <code>?target=clash</code> 或 <code>?target=singbox</code> 可请求对应配置。</p>
 <p>若使用固定隧道，cloudflare中的端口应该填写3001，即127.0.0.1:3001</p>
 </body>
 </html>`;
@@ -672,7 +684,7 @@ function main() {
   startCloudflared();
 
   server.listen(PORT, '0.0.0.0', () => {
-    log(`subdock ${VERSION} 已启动：http://0.0.0.0:${PORT}（仅订阅）`);
+    log(`SandboxNode ${VERSION} 已启动：http://0.0.0.0:${PORT}（仅订阅）`);
   });
 }
 
