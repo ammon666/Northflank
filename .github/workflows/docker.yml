@@ -158,8 +158,11 @@ jobs:
           test "$code_clash" = "200"
           grep -Fq '若使用固定隧道，cloudflare中的端口应该填写3001，即127.0.0.1:3001' /tmp/root.html
           grep -q '^vless://' /tmp/sub.uri
-          test "$(grep -c '^vless://' /tmp/sub.uri)" -eq 1
+          # 明文 URI 每行一个节点，所有生成入口都必须存在；不允许只输出首节点或 Base64。
+          test "$(grep -c '^vless://' /tmp/sub.uri)" -eq 3
           grep -q 'type=ws' /tmp/sub.uri
+          grep -q 'a.sin.fan' /tmp/sub.uri
+          grep -q 'b.sin.fan' /tmp/sub.uri
           grep -q 'smoke.example.com' /tmp/sub.uri
           grep -q 'proxies:' /tmp/sub.yaml
           grep -q 'proxy-groups:' /tmp/sub.yaml
