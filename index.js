@@ -584,7 +584,7 @@ const ROOT_PAGE = `<!doctype html>
 </head>
 <body>
 <h1>SandboxNode</h1>
-<p>服务已启动。订阅地址格式：<code>${SUB_PATH}/&lt;UUID&gt;</code>（默认即 <code>/&lt;UUID&gt;</code>）。默认返回单条明文 VLESS URI；使用 <code>?target=clash</code> 或 <code>?target=singbox</code> 可请求对应配置。</p>
+<p>服务已启动。订阅地址格式：<code>${SUB_PATH}/&lt;UUID&gt;</code>（默认即 <code>/&lt;UUID&gt;</code>）。默认返回所有节点的明文 VLESS URI，每行一个节点；使用 <code>?target=clash</code> 或 <code>?target=singbox</code> 可请求对应配置。</p>
 <p>若使用固定隧道，cloudflare中的端口应该填写3001，即127.0.0.1:3001</p>
 </body>
 </html>`;
@@ -622,7 +622,7 @@ const server = http.createServer((req, res) => {
     if (target === 'singbox') {
       return send(res, 200, JSON.stringify(buildSingbox(nodes), null, 2), { 'Content-Type': 'application/json; charset=utf-8' });
     }
-    const body = buildV2ray(nodes.slice(0, 1));
+    const body = buildV2ray(nodes);
     return send(res, 200, body, { 'Content-Type': 'text/plain; charset=utf-8' });
   }
 
