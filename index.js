@@ -6,13 +6,13 @@
  * ARGO_TOKEN=（空）：固定隧道凭据；留空时启动临时隧道。
  * ARGO_DOMAIN=（空）：固定隧道使用的域名；设置 ARGO_TOKEN 时必须设置。
  * SUB_PATH=（空）：可选订阅路径前缀；默认订阅地址为 /<UUID>，设置为 /custom 后为 /custom/<UUID>。
- * NODE_NAME=subdock：生成节点名称时使用的前缀。
+ * NODE_NAME=SandboxNode：生成节点名称时使用的前缀。
  * WS_PATH=/ws：WebSocket 路径；服务端与生成的节点配置共用。
  * PUBLIC_PORTS=443：生成备用直连入口所用的端口，逗号分隔。
- * CF_HOSTS=saas.sin.fan：可选入口列表，格式为 host[:port][#名称]，逗号分隔；空值关闭。
+ * CF_HOSTS=www.visa.com,demo.axisnow.dev,saas.sin.fan：可选入口列表，格式为 host[:port][#名称]，逗号分隔；空值关闭。
  * PUBLIC_HOST=（空）：强制指定节点域名；空值时使用隧道域名。
  * MULTIPLEX=1：是否启用服务端多路复用（1/true/yes/on 开启）。
- * TUNNEL_PROTOCOL=http2：隧道协议，可选 auto、http2 或 quic。
+ * TUNNEL_PROTOCOL=auto：隧道协议，可选 auto、http2 或 quic；通过 cloudflared 的 --protocol 参数传入。
  * TUNNEL_IP_VERSION=4：隧道边缘 IP 版本，可选 4、6 或 auto。
  * PORT=3000：订阅 HTTP 服务监听端口。
  * DISABLE_SINGBOX=（空）：设为 1/true/yes/on 时跳过 sing-box（主要用于测试）。
@@ -49,13 +49,13 @@ const DEFAULTS = {
   ARGO_TOKEN: '',
   ARGO_DOMAIN: '',
   SUB_PATH: '',
-  NODE_NAME: 'subdock',
+  NODE_NAME: 'SandboxNode',
   WS_PATH: '/ws',
   PUBLIC_PORTS: '443',
-  CF_HOSTS: 'saas.sin.fan',
+  CF_HOSTS: 'www.visa.com,demo.axisnow.dev,saas.sin.fan',
   PUBLIC_HOST: '',
   MULTIPLEX: '1',
-  TUNNEL_PROTOCOL: 'http2',
+  TUNNEL_PROTOCOL: 'auto',
   TUNNEL_IP_VERSION: '4',
 };
 
